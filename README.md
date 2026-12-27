@@ -1,4 +1,4 @@
-A benchmark of different "Mutual exclusion" locks throughput for an extremely short critical section under heavy contention by varying the number of threads on a 4 core (2 threads per core) x86_64 linux machine. A shorter critical is perfect for benchmarking as it would add more overhead and more contention on the shared bool.
+A benchmark of different "Mutual exclusion" locks throughput for an extremely short critical section under heavy contention by varying the number of threads on a 4 core (2 threads per core) x86_64 linux machine.
 
 In this process of benchmarking different locks, I also implemented a lock (`better::SpinLock`), by following the best practices I could think of and by reading some of the crossbeam_utils code. The corretness of this implemenation is checked using `loom` and `miri`. (use `RUSTFLAGS="--cfg loom" cargo test --release loom_` and `cargo miri t` to test the correctness of this lock)
 
