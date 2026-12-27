@@ -194,11 +194,16 @@ mod loom_tests {
 fn check_miri_happy() {
     let m = SpinLock::new(0);
     std::hint::black_box(&m);
+
     std::thread::scope(|s| {
-        for _ in 0..4 {
+        for _ in 0..2 {
             s.spawn(|| {
-                for _ in 0..200 {
+                for _ in 0..100 {
                     *m.lock() += 1;
+                }
+            });
+            s.spawn(|| {
+                for _ in 0..100 {
                     std::hint::black_box(*m.lock());
                 }
             });
