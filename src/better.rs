@@ -72,7 +72,7 @@ impl<T> SpinLock<T> {
         {
             loop {
                 // A very similar logic is used inside `crossbeam_utils::Backoff::snooze`
-                if tries <= 6 {
+                if tries <= 10 {
                     for _ in 0..1u32 << tries {
                         spin_loop();
                     }
