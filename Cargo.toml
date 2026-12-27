@@ -1,0 +1,15 @@
+[package]
+name = "gradually"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+atomic-wait = "1.1.0"
+crossbeam-utils = "0.8.23"
+loom = "0.7.3"
+
+[target.'cfg(loom)'.dependencies]
+loom = "0.7"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }

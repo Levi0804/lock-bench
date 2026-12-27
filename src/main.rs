@@ -1,0 +1,171 @@
+mod bad;
+mod better;
+mod futex;
+mod ticket;
+
+use std::{iter, sync::Barrier, time};
+
+use crossbeam_utils::{CachePadded, thread::scope};
+
+fn main() {
+    let mut args = std::env::args()
+        .skip(1)
+        .map(|it| it.parse::<u32>().unwrap());
+
+    let options = Options {
+        n_threads: args.next().unwrap(),
+        n_locks: args.next().unwrap(),
+        n_ops: args.next().unwrap(),
+        n_rounds: args.next().unwrap(),
+    };
+    println!("{:#?}\n", options);
+
+    bench::<mutexes::BetterSpin>(&options);
+    bench::<mutexes::FutexMutex>(&options);
+    bench::<mutexes::StdMutex>(&options);
+    bench::<mutexes::BadSpin>(&options);
+    bench::<mutexes::TicketLock>(&options);
+}
+
+fn bench<M: Mutex>(options: &Options) {
+    let mut times = (0..options.n_rounds)
+        .map(|_| run_bench::<M>(options))
+        .collect::<Vec<_>>();
+    times.sort();
+
+    let avg = times.iter().sum::<time::Duration>() / options.n_rounds;
+    let min = times[0];
+    let max = *times.last().unwrap();
+
+    let avg = format!("{:?}", avg);
+    let min = format!("{:?}", min);
+    let max = format!("{:?}", max);
+
+    println!(
+        "{:<20} avg {:<12} min {:<12} max {:<12}",
+        M::LABEL,
+        avg,
+        min,
+        max,
+    )
+}
+
+#[derive(Debug)]
+struct Options {
+    n_threads: u32,
+    n_locks: u32,
+    n_ops: u32,
+    n_rounds: u32,
+}
+
+fn random_numbers(seed: u32) -> impl Iterator<Item = u32> {
+    let mut random = seed;
+    iter::repeat_with(move || {
+        random ^= random << 13;
+        random ^= random >> 17;
+        random ^= random << 5;
+        random
+    })
+}
+
+trait Mutex: Sync + Send + Default {
+    const LABEL: &'static str;
+    fn with_lock(&self, f: impl FnOnce(&mut u32));
+}
+
+fn run_bench<M: Mutex>(options: &Options) -> time::Duration {
+    let locks = &(0..options.n_locks)
+        .map(|_| CachePadded::new(M::default()))
+        .collect::<Vec<_>>();
+
+    let start_barrier = &Barrier::new(options.n_threads as usize + 1);
+    let end_barrier = &Barrier::new(options.n_threads as usize + 1);
+
+    let elapsed = scope(|scope| {
+        let thread_seeds = random_numbers(0x6F4A955E).scan(0x9BA2BF27, |state, n| {
+            *state ^= n;
+            Some(*state)
+        });
+        for thread_seed in thread_seeds.take(options.n_threads as usize) {
+            scope.spawn(move |_| {
+                start_barrier.wait();
+                let indexes = random_numbers(thread_seed)
+                    .map(|it| it % options.n_locks)
+                    .map(|it| it as usize)
+                    .take(options.n_ops as usize);
+                for idx in indexes {
+                    locks[idx].with_lock(|cnt| *cnt += 1);
+                }
+                end_barrier.wait();
+            });
+        }
+
+        std::thread::sleep(time::Duration::from_millis(100));
+        start_barrier.wait();
+        let start = time::Instant::now();
+        end_barrier.wait();
+        let elapsed = start.elapsed();
+
+        let mut total = 0;
+        for lock in locks.iter() {
+            lock.with_lock(|cnt| total += *cnt);
+        }
+        assert_eq!(total, options.n_threads * options.n_ops);
+
+        elapsed
+    })
+    .unwrap();
+    elapsed
+}
+
+mod mutexes {
+    use crate::{bad, better, futex, ticket};
+
+    use super::Mutex;
+
+    pub(crate) type TicketLock = ticket::TicketLock<u32>;
+
+    impl Mutex for TicketLock {
+        const LABEL: &'static str = "ticket::TicketLock";
+        fn with_lock(&self, f: impl FnOnce(&mut u32)) {
+            let mut guard = self.lock();
+            f(&mut guard)
+        }
+    }
+
+    pub(crate) type BadSpin = bad::SpinLock<u32>;
+    impl Mutex for BadSpin {
+        const LABEL: &'static str = "bad::SpinLock";
+        fn with_lock(&self, f: impl FnOnce(&mut u32)) {
+            let mut guard = self.lock();
+            f(&mut guard)
+        }
+    }
+
+    pub(crate) type FutexMutex = futex::Mutex<u32>;
+    impl Mutex for FutexMutex {
+        const LABEL: &'static str = "futex::Mutex";
+        fn with_lock(&self, f: impl FnOnce(&mut u32)) {
+            let mut guard = self.lock();
+            f(&mut guard)
+        }
+    }
+
+    pub(crate) type StdMutex = std::sync::Mutex<u32>;
+    impl Mutex for StdMutex {
+        const LABEL: &'static str = "std::sync::Mutex";
+        fn with_lock(&self, f: impl FnOnce(&mut u32)) {
+            let mut guard = self.lock().unwrap();
+            f(&mut guard)
+        }
+    }
+
+    pub(crate) type BetterSpin = better::SpinLock<u32>;
+    impl Mutex for BetterSpin {
+        const LABEL: &'static str = "better::SpinLock";
+        fn with_lock(&self, f: impl FnOnce(&mut u32)) {
+            let mut guard = self.lock();
+            f(&mut guard)
+        }
+    }
+}
