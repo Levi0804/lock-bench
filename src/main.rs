@@ -1,3 +1,5 @@
+#![allow(unused)]
+
 mod bad;
 mod better;
 mod futex;

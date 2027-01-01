@@ -17,7 +17,6 @@ unsafe impl<T: Send> Send for TicketLock<T> {}
 unsafe impl<T: Send> Sync for TicketLock<T> {}
 
 impl<T> TicketLock<T> {
-    #[allow(unused)]
     pub fn new(data: T) -> Self {
         TicketLock {
             curr: AtomicUsize::new(0),
@@ -37,8 +36,8 @@ impl<T> TicketLock<T> {
                 }
                 tries += 1;
             } else {
-                // it became very important to add this yielding logic, 
-                // otherwise ticket locks with thread count > 8 are painfully slow. 
+                // it became very important to add this yielding logic, otherwise
+                // ticket locks with thread count > 8 are painfully slow. 
                 std::thread::yield_now();
                 tries = 0;
             }

@@ -16,7 +16,6 @@ unsafe impl<T> Send for SpinLock<T> where T: Send {}
 unsafe impl<T> Sync for SpinLock<T> where T: Send {}
 
 impl<T> SpinLock<T> {
-    #[allow(unused)]
     pub const fn new(value: T) -> Self {
         Self {
             locked: AtomicBool::new(false),

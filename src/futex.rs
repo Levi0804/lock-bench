@@ -39,7 +39,6 @@ impl<T> DerefMut for MutexGuard<'_, T> {
 }
 
 impl<T> Mutex<T> {
-    #[allow(unused)]
     pub const fn new(value: T) -> Self {
         Self {
             state: AtomicU32::new(0), // unlocked state

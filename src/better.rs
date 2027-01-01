@@ -27,7 +27,7 @@ pub struct SpinLock<T> {
     view: View,
 }
 
-// on x86-64 cache lines are 128 bytes.
+// on x86-64, cache lines are 128 bytes.
 // source: https://docs.rs/crossbeam-utils/latest/crossbeam_utils/struct.CachePadded.html#size-and-alignment
 #[repr(C, align(128))]
 #[derive(Default)]
@@ -54,7 +54,6 @@ unsafe impl<T: Send> Send for SpinLock<T> {}
 unsafe impl<T: Send> Sync for SpinLock<T> {}
 
 impl<T> SpinLock<T> {
-    #[allow(unused)]
     pub fn new(data: T) -> Self {
         Self {
             data: Data(UnsafeCell::new(data)),
@@ -101,7 +100,7 @@ impl<T> SpinLock<T> {
 
 // This `Guard` is not !Send, a lock should only be
 // released from within the thread where it was created.
-// https://users.rust-lang.org/t/example-of-a-type-that-is-not-send/59835/3
+// source: https://users.rust-lang.org/t/example-of-a-type-that-is-not-send/59835/3
 pub struct Guard<'a, T> {
     lock: &'a SpinLock<T>,
     // or just use negative impl nightly feature!
