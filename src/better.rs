@@ -87,7 +87,7 @@ impl<T> SpinLock<T> {
             }
         }
 
-        // Only Acquire on succes.
+        // Only Acquire on success.
         // The benefits of this would probably appear on ARM?
         fence(Ordering::Acquire);
 
